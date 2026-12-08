@@ -45,7 +45,8 @@ deploy.
 |---|---|---|---|
 | `REPO` | required | the repo to read, `owner/name`; branch `main` | the page says what to set, instead of signing in |
 | `GITHUB_CLIENT_ID` | required | the client ID of your GitHub App ([SETUP.md](SETUP.md)) | the same |
-| `NOW_FILE` | optional | the repo path of the notes file, such as `notes/now.md` | only the Repo tab shows |
+| `NOW_FILE` | optional | the repo path of the notes file, such as `notes/now.md` | the Now tab is hidden |
+| `TODO_FILE` | optional | the repo path of the todo file, such as `notes/todo.md`; Life is its folder | the Life tab is hidden |
 
 ## Sign-in
 
@@ -91,14 +92,15 @@ Token expiry is GitHub's default for Apps and stays on.
 | Tab | Route | Shows | Writable |
 |---|---|---|---|
 | **Now** | `#now`, the default | `NOW_FILE` as three text boxes, and Commit | yes |
-| **Life** | `#life/<path>` | the folder holding `NOW_FILE`; opens on its `todo.md`, or on the folder without one | no |
+| **Life** | `#life/<path>` | the folder holding `TODO_FILE`; opens on that file, or on the folder when the file is missing | no |
 | **Repo** | `#repo/<path>` | the whole repo | no |
 
 - Routes are the URL hash, so the back button and links work. `?a=<id>` after a path scrolls to
   a heading.
-- Tapping Life while in it goes back to `todo.md`; its first breadcrumb, the folder's name
+- Tapping Life while in it goes back to `TODO_FILE`; its first breadcrumb, the folder's name
   (`#life`), opens the folder.
-- Without a `NOW_FILE`, Now and Life are hidden and their routes open Repo.
+- Now shows only with a `NOW_FILE`, and Life only with a `TODO_FILE`. A hidden tab's route, or
+  any unknown one, opens the first tab shown: Now, else Life, else Repo.
 - The top bar is always shown: the tabs, then **‹ › ↻**, history back and forward and a full
   reload. The home-screen app has no browser buttons, and the reload is how it picks up a new
   deploy; it is safe, as the boxes are already saved.
@@ -176,7 +178,8 @@ Writes are rare, so a whole-section conflict is simple enough.
   differ from `base` (ignoring whitespace at the ends). Discard takes two taps, the first arming
   it for 4 seconds, and resets the boxes to `base`.
 - The commit goes to `PUT /repos/{owner}/{repo}/contents/{NOW_FILE}` with the message
-  `<folder>: <file> from the phone`, or `<file> from the phone` at the repo root.
+  `<folder>: <file> from the phone`, `<folder>` being the one holding `NOW_FILE`, or
+  `<file> from the phone` at the repo root.
 
 ### Now's boxes
 

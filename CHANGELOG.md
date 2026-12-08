@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 - 2026-12-07
+
+- Settings: a new `TODO_FILE` turns on the Life tab, which is that file's folder and opens on
+  it, as `NOW_FILE` turns on the Now tab. Either can be set without the other, so a page can
+  have just a todo list, or just the notes. A copy of your own that relied on `NOW_FILE` for
+  Life adds `TODO_FILE`, such as the `todo.md` beside its `now.md`.
+- A hidden tab's link, or an unknown one, opens the first tab shown: Now, else Life, else Repo.
+
 ## 0.11.0 - 2026-11-25
 
 - Settings: the repo, the GitHub App's client ID and the `now.md` path move from the Worker's

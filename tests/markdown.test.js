@@ -10,7 +10,12 @@ import { toggleTask } from "../public/now.js";
 let markdown;
 
 beforeAll(async () => {
-  configure({ REPO: "o/r", GITHUB_CLIENT_ID: "id", NOW_FILE: "notes/home/now.md" });
+  configure({
+    REPO: "o/r",
+    GITHUB_CLIENT_ID: "id",
+    NOW_FILE: "notes/home/now.md",
+    TODO_FILE: "notes/home/todo.md",
+  });
   // The page loads markdown-it and DOMPurify as global scripts; do the same here.
   globalThis.markdownit = markdownit;
   globalThis.DOMPurify = DOMPurify;

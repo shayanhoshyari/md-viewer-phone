@@ -17,7 +17,9 @@ It exists because jotting a thought down on the phone should not need a git clie
 | <img width="240" alt="The Now tab: three boxes of notes and Commit" src="https://github.com/user-attachments/assets/0c0d5fca-dcaf-4442-a41b-0e120239b901" /> | <img width="240" alt="The Life tab: a todo table rendered with numbered headings" src="https://github.com/user-attachments/assets/b6dc387a-c563-4e65-8637-bb2ed6468223" /> | <img width="240" alt="The Repo tab: the repo's README, then its folders and files" src="https://github.com/user-attachments/assets/1fa4dc61-f5e2-408a-97fb-d9fd7efbd1e1" /> |
 
 - **Now**: `now.md` as three boxes, Todo inbox, Other inbox and Mind, with Commit. Edits are kept on the phone until committed, and if the file changed on GitHub meanwhile, they are merged section by section.
-- **Life**: the folder holding `now.md`, read-only, opening on its `todo.md`.
+- **Life**: the folder holding your todo file, read-only, opening on that file.
+
+Each of Now and Life shows only when its file is set in `public/config.json`.
 - **Repo**: the whole repo, read-only. Markdown renders as in md-viewer: numbered headings, a contents list, sortable tables, `<details>` toggles and checkboxes.
 
 ## On the Home Screen

@@ -1,11 +1,25 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { configure } from "../public/config.js";
-import { hashFor, hasNow, listed, parse, resolve, slug, tabs } from "../public/routes.js";
+import {
+  hashFor,
+  hasLife,
+  hasNow,
+  home,
+  listed,
+  parse,
+  resolve,
+  slug,
+  tabs,
+} from "../public/routes.js";
 
-/** @param {string} nowFile */
-const use = (nowFile) => configure({ REPO: "o/r", GITHUB_CLIENT_ID: "id", NOW_FILE: nowFile });
+/**
+ * @param {string} nowFile
+ * @param {string} todoFile
+ */
+const use = (nowFile, todoFile) =>
+  configure({ REPO: "o/r", GITHUB_CLIENT_ID: "id", NOW_FILE: nowFile, TODO_FILE: todoFile });
 
-beforeEach(() => use("notes/home/now.md"));
+beforeEach(() => use("notes/home/now.md", "notes/home/todo.md"));
 
 describe("parse", () => {
   it("reads each tab", () => {
@@ -21,9 +35,10 @@ describe("parse", () => {
     expect(parse("#repo/a%20b/c.md")).toEqual({ tab: "repo", path: "a b/c.md", anchor: "" });
   });
 
-  it("opens Repo for Now and Life without a NOW_FILE", () => {
-    use("");
+  it("opens Repo for Now and Life without a NOW_FILE or TODO_FILE", () => {
+    use("", "");
     expect(hasNow()).toBe(false);
+    expect(hasLife()).toBe(false);
     expect(tabs()).toEqual(["repo"]);
     for (const hash of ["", "#now", "#life/todo.md", "#nonsense"]) {
       expect(parse(hash)).toEqual({ tab: "repo", path: "", anchor: "" });
@@ -31,8 +46,31 @@ describe("parse", () => {
     expect(parse("#repo/x.md")).toEqual({ tab: "repo", path: "x.md", anchor: "" });
   });
 
-  it("takes the repo root as Life for a NOW_FILE at the root", () => {
-    use("now.md");
+  it("shows Life without Now, opening on the TODO_FILE", () => {
+    use("", "notes/her/todo.md");
+    expect(tabs()).toEqual(["life", "repo"]);
+    for (const hash of ["", "#now", "#nonsense"]) {
+      expect(parse(hash)).toEqual({ tab: "life", path: "notes/her/todo.md", anchor: "" });
+    }
+    expect(parse("#life")).toEqual({ tab: "life", path: "notes/her", anchor: "" });
+    expect(home("life")).toBe("#life/todo.md");
+  });
+
+  it("shows Now without Life, and Life links go to Repo", () => {
+    use("notes/home/now.md", "");
+    expect(tabs()).toEqual(["now", "repo"]);
+    expect(parse("#life/todo.md")).toEqual({ tab: "now", path: "", anchor: "" });
+    expect(hashFor("life", "notes/home/todo.md")).toBe("#repo/notes/home/todo.md");
+  });
+
+  it("keeps Life in the TODO_FILE's folder, wherever the NOW_FILE is", () => {
+    use("inbox/now.md", "notes/home/lists/tasks.md");
+    expect(home("life")).toBe("#life/tasks.md");
+    expect(parse("#life")).toEqual({ tab: "life", path: "notes/home/lists", anchor: "" });
+  });
+
+  it("takes the repo root as Life for a TODO_FILE at the root", () => {
+    use("now.md", "todo.md");
     expect(tabs()).toEqual(["now", "life", "repo"]);
     expect(parse("#life")).toEqual({ tab: "life", path: "", anchor: "" });
     expect(parse("#life/todo.md")).toEqual({ tab: "life", path: "todo.md", anchor: "" });
@@ -54,8 +92,8 @@ describe("hashFor", () => {
     expect(parse(hash)).toEqual({ tab: "life", path: "notes/home/a b/c?.md", anchor: "h" });
   });
 
-  it("keeps the whole repo in Life for a NOW_FILE at the root", () => {
-    use("now.md");
+  it("keeps the whole repo in Life for a TODO_FILE at the root", () => {
+    use("now.md", "todo.md");
     expect(hashFor("life", "a/b.md")).toBe("#life/a/b.md");
     expect(hashFor("life", "")).toBe("#life");
   });

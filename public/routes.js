@@ -5,23 +5,30 @@ import { config } from "./config.js";
 
 /** @typedef {"now" | "life" | "repo"} Tab */
 
-/** Where each tab starts: Life on the todo, the others at their top. */
-export const HOME = /** @type {Record<Tab, string>} */ ({
-  now: "#now",
-  life: "#life/todo.md",
-  repo: "#repo",
-});
-
 const LIFE_HIDDEN = new Set(["AGENTS.md", "CLAUDE.md"]);
 
-/** Whether the Now and Life tabs show: only with a NOW_FILE. */
+/** Whether the Now tab shows: only with a NOW_FILE. */
 export function hasNow() {
   return config.nowFile !== "";
 }
 
+/** Whether the Life tab shows: only with a TODO_FILE. */
+export function hasLife() {
+  return config.todoFile !== "";
+}
+
 /** The tabs shown, in order. */
 export function tabs() {
-  return /** @type {Tab[]} */ (hasNow() ? ["now", "life", "repo"] : ["repo"]);
+  return /** @type {Tab[]} */ ([hasNow() && "now", hasLife() && "life", "repo"].filter(Boolean));
+}
+
+/**
+ * Where a tab starts: Life on the TODO_FILE, the others at their top.
+ * @param {Tab} tab
+ */
+export function home(tab) {
+  if (tab === "life") return hashFor("life", config.todoFile);
+  return `#${tab}`;
 }
 
 /** Life's folder, a repo path ("" for the repo root). */
@@ -76,9 +83,13 @@ export function parse(hash) {
   }
   rest = rest.replace(/^\/+|\/+$/g, "");
   if (tab === "repo") return { tab, path: rest, anchor };
-  if (!hasNow()) return { tab: "repo", path: "", anchor: "" };
-  if (tab === "life") return { tab, path: lifePath(rest), anchor };
-  return { tab: "now", path: "", anchor: "" };
+  if (tab === "life" && hasLife()) return { tab, path: lifePath(rest), anchor };
+  if (tab === "now" && hasNow()) return { tab, path: "", anchor: "" };
+  // A hidden tab, or anything else: the first tab shown, at its start.
+  const first = tabs()[0];
+  if (first === "now") return { tab: "now", path: "", anchor: "" };
+  if (first === "life") return { tab: "life", path: config.todoFile, anchor: "" };
+  return { tab: "repo", path: "", anchor: "" };
 }
 
 /**
@@ -90,7 +101,7 @@ export function parse(hash) {
 export function hashFor(tab, path, anchor = "") {
   const folder = config.folder;
   const base =
-    tab === "life" && hasNow() && inLife(path)
+    tab === "life" && hasLife() && inLife(path)
       ? `#life/${encodePath(folder ? path.slice(folder.length + 1) : path)}`
       : `#repo/${encodePath(path)}`;
   const clean = base.replace(/\/$/, "");

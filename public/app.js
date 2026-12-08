@@ -1,7 +1,7 @@
 // The phone page: tabs, Now's sync and Commit, and the read-only Life and Repo views.
 // See DESIGN.md → The page.
 
-import { config, loadConfig } from "./config.js";
+import { config, folderOf, loadConfig } from "./config.js";
 import { plantumlUrl } from "./diagrams.js";
 import {
   BRANCH,
@@ -30,7 +30,7 @@ import {
   split,
   toggleTask,
 } from "./now.js";
-import { HOME, hashFor, hasNow, lifeFolder, listed, parse, tabs } from "./routes.js";
+import { hashFor, hasNow, home, lifeFolder, listed, parse, tabs } from "./routes.js";
 
 /** @typedef {import("./routes.js").Route} Route */
 /** @typedef {import("./now.js").Sections} Sections */
@@ -54,7 +54,7 @@ function baseName(path) {
 /** The commit message for the NOW_FILE: `<folder>: <file> from the phone`. */
 function commitMessage() {
   const file = baseName(config.nowFile);
-  const folder = baseName(config.folder);
+  const folder = baseName(folderOf(config.nowFile));
   return folder ? `${folder}: ${file} from the phone` : `${file} from the phone`;
 }
 
@@ -725,8 +725,8 @@ async function showView(route) {
   try {
     const entries = await tree();
     const kind = route.path === "" ? 1 : entries.get(route.path);
-    if (kind === undefined && location.hash === HOME.life) {
-      // Life opens on todo.md; a folder without one opens on its listing instead.
+    if (kind === undefined && route.tab === "life" && route.path === config.todoFile) {
+      // Life opens on the TODO_FILE; when it's missing, on its folder's listing instead.
       location.replace("#life");
       return;
     }
@@ -748,19 +748,19 @@ async function showView(route) {
 // ---- Routing ----
 
 /** The last route seen in each tab, so a tab opens where it was left. */
-const lastHash = /** @type {Record<string, string>} */ ({ ...HOME });
+const lastHash = /** @type {Record<string, string>} */ ({});
 
 function route() {
   const current = parse(location.hash);
   lastHash[current.tab] = location.hash.startsWith(`#${current.tab}`)
     ? location.hash
-    : HOME[current.tab];
+    : home(current.tab);
   const shownTabs = tabs();
   for (const tab of /** @type {const} */ (["now", "life", "repo"])) {
     const link = /** @type {HTMLAnchorElement} */ ($(`tab-${tab}`));
     link.hidden = !shownTabs.includes(tab);
     link.classList.toggle("active", tab === current.tab);
-    link.href = tab === current.tab ? HOME[tab] : lastHash[tab];
+    link.href = tab === current.tab ? home(tab) : (lastHash[tab] ?? home(tab));
   }
   if (current.tab !== "now") leaveFocus();
   $("now").hidden = current.tab !== "now";

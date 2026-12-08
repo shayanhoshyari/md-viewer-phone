@@ -27,9 +27,10 @@ public.
    settings by hand at Settings → Developer settings → GitHub Apps → New.) Put the client ID
    in `public/config.json` as `GITHUB_CLIENT_ID`. Install the App from
    `github.com/apps/<name>/installations/new` → Only select repositories → your repo.
-3. **Settings**: in `public/config.json`, `REPO` (`owner/name`) and, for the Now and Life tabs,
-   `NOW_FILE`, the notes file's repo path ([DESIGN.md](DESIGN.md#settings)). The file's format
-   is in [DESIGN.md](DESIGN.md#now); it can start empty.
+3. **Settings**: in `public/config.json`, `REPO` (`owner/name`); for the Now tab, `NOW_FILE`,
+   the notes file's repo path; and for the Life tab, `TODO_FILE`, the todo file's repo path
+   ([DESIGN.md](DESIGN.md#settings)). Either can be left empty to hide its tab. The notes
+   file's format is in [DESIGN.md](DESIGN.md#now); it can start empty.
 4. **Secret**: in the App's Credentials, generate a new client secret, then, in this folder,
    `mise exec -- npx wrangler secret put GITHUB_CLIENT_SECRET` and paste it. If the Worker
    doesn't exist yet, answer yes to creating it. To replace the secret later, do the same

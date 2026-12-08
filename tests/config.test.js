@@ -2,24 +2,35 @@ import { describe, expect, it } from "vitest";
 import { parseConfig } from "../public/config.js";
 
 describe("parseConfig", () => {
-  it("reads the repo, the client ID and the NOW_FILE's folder", () => {
+  it("reads the repo, the client ID, both files and the TODO_FILE's folder", () => {
     expect(
-      parseConfig({ REPO: " o/r.x ", GITHUB_CLIENT_ID: "id", NOW_FILE: "/notes/home/now.md/" }),
+      parseConfig({
+        REPO: " o/r.x ",
+        GITHUB_CLIENT_ID: "id",
+        NOW_FILE: "/notes/now.md/",
+        TODO_FILE: " notes/home/todo.md ",
+      }),
     ).toEqual({
       owner: "o",
       repo: "r.x",
       clientId: "id",
-      nowFile: "notes/home/now.md",
+      nowFile: "notes/now.md",
+      todoFile: "notes/home/todo.md",
       folder: "notes/home",
     });
   });
 
-  it("takes an empty or missing NOW_FILE as Repo only, and a root one as folder ''", () => {
+  it("takes each file as optional, and a root TODO_FILE as folder ''", () => {
     const base = { REPO: "o/r", GITHUB_CLIENT_ID: "id" };
-    expect(parseConfig(base)).toMatchObject({ nowFile: "", folder: "" });
-    expect(parseConfig({ ...base, NOW_FILE: "" })).toMatchObject({ nowFile: "", folder: "" });
-    expect(parseConfig({ ...base, NOW_FILE: "now.md" })).toMatchObject({
-      nowFile: "now.md",
+    expect(parseConfig(base)).toMatchObject({ nowFile: "", todoFile: "", folder: "" });
+    expect(parseConfig({ ...base, NOW_FILE: "a/now.md" })).toMatchObject({
+      nowFile: "a/now.md",
+      todoFile: "",
+      folder: "",
+    });
+    expect(parseConfig({ ...base, TODO_FILE: "todo.md" })).toMatchObject({
+      nowFile: "",
+      todoFile: "todo.md",
       folder: "",
     });
   });
