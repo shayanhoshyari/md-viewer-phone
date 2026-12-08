@@ -16,7 +16,8 @@ the public repo `shayanhoshyari/md-viewer-phone`.
   both. `public/config.json`: the page's settings.
 - `template/`: the public repo's versions of the files of the same names.
 - `Makefile`: every command, with comments on what the less obvious ones do.
-- Plans live in the source repo, next to this folder; there is no `plans/` here.
+- `plans/`: one plan per piece of work, `<YYYY-MM-DD>-<topic>.md`, finished ones in
+  `plans/archive/` with a short status line at the top. Live files never link into `archive/`.
 
 ## Guidelines
 
@@ -31,7 +32,7 @@ the public repo `shayanhoshyari/md-viewer-phone`.
   applied with Wrangler or `gh`, or else through the web form with the Chrome extension.
   Update `DEPLOYMENT.md` with it.
 - To change an icon where `public/icons/` has a `files.toml`, replace the file and run
-  `google-mcp files push public/icons` (drive-files skill).
+  `google-tool files push public/icons` (`xv-binary-files` skill).
 
 ### Ask the owner first
 
@@ -55,7 +56,7 @@ the public repo `shayanhoshyari/md-viewer-phone`.
 
 ### What goes public
 
-- `make publish` mirrors this folder, leaving out `scripts/`, `DEPLOYMENT.md` and `template/`
+- `make publish` mirrors this folder, leaving out `plans/`, `scripts/`, `DEPLOYMENT.md` and `template/`
   and writing each file in `template/` over its namesake (`DEPLOYMENT.md` → Publishing).
 - Everything that goes up stays safe to publish: no personal names, repos, IDs, URLs or paths,
   including in tests and the changelog. The repo's, the App's and the Worker's names live only

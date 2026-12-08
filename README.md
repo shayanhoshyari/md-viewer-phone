@@ -1,5 +1,10 @@
 # md-viewer-phone
 
+> [!TIP]
+> This tool is one part of a larger setup. [xiaoverse-operating-model](https://github.com/shayanhoshyari/xiaoverse-operating-model)
+> shows how I run life admin, projects and agent tools from one git repo of markdown, and how
+> this tool fits in with the others.
+
 > [!NOTE]
 > This is a personal project, shaped around the author's own use, and shared to show the idea. The Now tab's three sections are fixed; for anything else, fork it and have your coding agent change it ([DESIGN.md](DESIGN.md) is the spec). Only `now.md` is editable.
 

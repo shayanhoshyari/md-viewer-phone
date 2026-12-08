@@ -15,10 +15,10 @@ vendor:
 	cp node_modules/markdown-it/dist/markdown-it.min.js public/vendor/
 	cp node_modules/dompurify/dist/purify.min.js public/vendor/
 
-# The icons in public/icons/: where it has a files.toml, they are kept on Drive (drive-files
+# The icons in public/icons/: where it has a files.toml, they are kept on Drive (xv-binary-files
 # skill) and pulled here; elsewhere they are plain files and there is nothing to do.
 assets:
-	@if [ -f public/icons/files.toml ]; then google-mcp files pull public/icons; fi
+	@if [ -f public/icons/files.toml ]; then google-tool files pull public/icons; fi
 
 lint: _check_mise
 	$(RUN) npx biome check .
