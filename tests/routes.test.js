@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { configure } from "../public/config.js";
 import {
+  githubUrl,
   hashFor,
   hasLife,
   hasNow,
@@ -20,6 +21,24 @@ const use = (nowFile, todoFile) =>
   configure({ REPO: "o/r", GITHUB_CLIENT_ID: "id", NOW_FILE: nowFile, TODO_FILE: todoFile });
 
 beforeEach(() => use("notes/home/now.md", "notes/home/todo.md"));
+
+describe("githubUrl", () => {
+  it("links a file, a folder and the repo root", () => {
+    expect(githubUrl("notes/home/now.md", false, "main")).toBe(
+      "https://github.com/o/r/blob/main/notes/home/now.md",
+    );
+    expect(githubUrl("notes/home", true, "main")).toBe(
+      "https://github.com/o/r/tree/main/notes/home",
+    );
+    expect(githubUrl("", true, "main")).toBe("https://github.com/o/r");
+  });
+
+  it("escapes each part of the path, not its slashes", () => {
+    expect(githubUrl("a b/c#d.md", false, "feature/x")).toBe(
+      "https://github.com/o/r/blob/feature/x/a%20b/c%23d.md",
+    );
+  });
+});
 
 describe("parse", () => {
   it("reads each tab", () => {

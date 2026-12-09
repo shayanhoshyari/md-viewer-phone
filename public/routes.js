@@ -109,6 +109,18 @@ export function hashFor(tab, path, anchor = "") {
 }
 
 /**
+ * Where a repo path is on github.com, to hand to something that reads the repo there.
+ * @param {string} path a repo path ("" for the repo root)
+ * @param {boolean} folder whether the path is a folder
+ * @param {string} branch
+ */
+export function githubUrl(path, folder, branch) {
+  const repo = `https://github.com/${config.owner}/${config.repo}`;
+  if (path === "") return repo;
+  return `${repo}/${folder ? "tree" : "blob"}/${encodePath(branch)}/${encodePath(path)}`;
+}
+
+/**
  * Resolve a link in the file at `from` to a repo path and heading anchor, or null when the link
  * leaves the repo (another scheme or host). A link that climbs above the root is null too.
  * @param {string} from the repo path of the file the link is in

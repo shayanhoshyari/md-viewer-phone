@@ -104,6 +104,16 @@ Token expiry is GitHub's default for Apps and stays on.
 - The top bar is always shown: the tabs, then **‹ › ↻**, history back and forward and a full
   reload. The home-screen app has no browser buttons, and the reload is how it picks up a new
   deploy; it is safe, as the boxes are already saved.
+- After ↻, the GitHub mark copies the GitHub link of what is shown and turns into ✓ for a
+  moment. The link is for pasting into a chat app that reads the repo through GitHub. It is
+  hidden while signed out and while a view is loading.
+
+  | Shown | Link |
+  |---|---|
+  | A file | `https://github.com/<owner>/<repo>/blob/main/<path>` |
+  | A folder | `https://github.com/<owner>/<repo>/tree/main/<path>` |
+  | The repo root | `https://github.com/<owner>/<repo>` |
+  | Now | the `NOW_FILE`'s, as a file |
 - Buttons and links show a pressed look.
 
 ### Now

@@ -30,7 +30,7 @@ import {
   split,
   toggleTask,
 } from "./now.js";
-import { hashFor, hasNow, home, lifeFolder, listed, parse, tabs } from "./routes.js";
+import { githubUrl, hashFor, hasNow, home, lifeFolder, listed, parse, tabs } from "./routes.js";
 
 /** @typedef {import("./routes.js").Route} Route */
 /** @typedef {import("./now.js").Sections} Sections */
@@ -119,6 +119,32 @@ $("sign-out").addEventListener("click", () => {
   shown = "";
   showAuth();
   route();
+});
+
+// ---- The GitHub link ----
+
+const copyLink = $("copy-link");
+
+/**
+ * Point the top bar's GitHub button at what is shown; "" hides it. The link is ready before the
+ * tap, as iOS refuses a clipboard write that comes after an await.
+ * @param {string} url
+ */
+function setLink(url) {
+  copyLink.dataset.copy = url;
+  copyLink.hidden = url === "";
+}
+
+copyLink.addEventListener("click", () => {
+  const url = copyLink.dataset.copy;
+  if (!url) return;
+  navigator.clipboard.writeText(url).then(
+    () => {
+      copyLink.classList.add("copied");
+      setTimeout(() => copyLink.classList.remove("copied"), 1200);
+    },
+    () => {},
+  );
 });
 
 // ---- Now ----
@@ -705,6 +731,7 @@ async function fileView(route) {
 }
 
 let shown = "";
+let shownFolder = false;
 let generation = 0;
 
 /** @param {Route} route */
@@ -713,14 +740,17 @@ async function showView(route) {
   if (!signedIn()) {
     content.replaceChildren();
     status("view-status", "");
+    setLink("");
     return;
   }
   const key = `${route.tab}:${route.path}`;
   if (key === shown) {
+    setLink(githubUrl(route.path, shownFolder, BRANCH));
     scrollTo(route.anchor);
     return;
   }
   const mine = ++generation;
+  setLink("");
   status("view-status", "Loading…");
   try {
     const entries = await tree();
@@ -736,6 +766,8 @@ async function showView(route) {
     for (const url of blobUrls.splice(0)) URL.revokeObjectURL(url);
     content.replaceChildren(...parts);
     shown = key;
+    shownFolder = kind === 1;
+    setLink(githubUrl(route.path, shownFolder, BRANCH));
     status("view-status", "");
     loadImages(content);
     sortableTables();
@@ -765,8 +797,10 @@ function route() {
   if (current.tab !== "now") leaveFocus();
   $("now").hidden = current.tab !== "now";
   $("view").hidden = current.tab === "now";
-  if (current.tab === "now") growAll();
-  else showView(current);
+  if (current.tab === "now") {
+    setLink(signedIn() ? githubUrl(config.nowFile, false, BRANCH) : "");
+    growAll();
+  } else showView(current);
 }
 
 window.addEventListener("hashchange", route);

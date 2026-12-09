@@ -87,11 +87,6 @@ button {
   border-bottom-color: var(--accent);
 }
 
-@media (max-width: 420px) {
-  .tabs a {
-    padding: 12px 9px;
-  }
-}
 
 .bar-tools {
   display: flex;
@@ -111,6 +106,39 @@ button {
   padding: 4px 8px;
   font-size: 22px;
   line-height: 1;
+}
+
+.link.icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 2px auto;
+  fill: currentColor;
+}
+
+/* A narrow phone: the tabs and the bar's buttons sit closer, to fit on one line. */
+@media (max-width: 420px) {
+  .tabs a {
+    padding: 12px 8px;
+  }
+
+  .bar-tools .link {
+    padding: 6px;
+  }
+
+  .bar-tools .link.icon {
+    min-width: 30px;
+    padding: 4px 5px;
+  }
+}
+
+/* After a copy, the icon is a ✓ for a moment (app.js). */
+.link.icon.copied svg {
+  display: none;
+}
+
+.link.icon.copied::after {
+  content: "✓";
 }
 
 /* Pressed look; iOS applies :active once the page has a touchstart listener (app.js). */

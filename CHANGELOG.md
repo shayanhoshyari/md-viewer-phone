@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 - 2026-12-09
+
+- The top bar has a GitHub button, after ↻, that copies the GitHub link of what is shown: a
+  file, a folder, the repo, or on Now the `NOW_FILE`. Paste it into a chat app that reads the
+  repo through GitHub. It is hidden while signed out.
+- On a narrow phone the top bar's tabs and buttons sit a little closer, to make room for it.
+
 ## 0.12.0 - 2026-12-07
 
 - Settings: a new `TODO_FILE` turns on the Life tab, which is that file's folder and opens on
