@@ -1,8 +1,8 @@
 # Phone page development notes
 
-The phone page for one notes file, `now.md`, and reading a private GitHub repo: plain HTML and
-JS served by a Cloudflare Worker that also does the GitHub sign-in. An npm project, mirrored to
-the public repo `shayanhoshyari/md-viewer-phone`.
+The phone page for one notes file, `now.md`, reading a private GitHub repo, and leaving notes on
+its markdown: plain HTML and JS served by a Cloudflare Worker that also does the GitHub sign-in.
+An npm project, mirrored to the public repo `shayanhoshyari/md-viewer-phone`.
 
 ## Boundaries
 
@@ -38,8 +38,9 @@ the public repo `shayanhoshyari/md-viewer-phone`.
 
 - `make deploy` and `make publish`.
 - Every Create, Save or Submit click in a GitHub or Cloudflare web form.
-- Anything that widens what the page can do: only `now.md` is editable, markdown's HTML goes
-  through DOMPurify's allowlist (DESIGN's Security), and every script is served from the Worker.
+- Anything that widens what the page can do: only `now.md` is editable, and elsewhere only
+  notes (DESIGN's Notes), markdown's HTML goes through DOMPurify's allowlist (DESIGN's
+  Security), and every script is served from the Worker.
 - A toolchain problem: stop and raise it rather than working around it. The one exception is a
   missing `mise`, installed with `curl https://mise.run | sh`.
 

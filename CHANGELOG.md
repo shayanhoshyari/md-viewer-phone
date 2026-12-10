@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0 - 2026-12-10
+
+- Notes, as in md-viewer: in Life and Repo, tap a paragraph, list item or table row and tap
+  **+ note** to leave a comment on it. Save commits it to the file as a
+  `<!-- note: … -->` line, or at the end of the row's line, for an agent to act on later.
+- Notes already in a file show as yellow boxes under their block, with ✎ to edit and × to
+  delete (two taps). Sorting a table keeps each row's note under it.
+- If the file changed on GitHub meanwhile, the page reloads it and keeps the typed note for a
+  second Save. A note commit can only change notes; anything else is refused.
+- Links, checkboxes, sorting, scrolling and selecting text work as before.
+
 ## 0.13.0 - 2026-12-09
 
 - The top bar has a GitHub button, after ↻, that copies the GitHub link of what is shown: a

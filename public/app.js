@@ -18,7 +18,8 @@ import {
   signIn,
   signOut,
 } from "./github.js";
-import { render } from "./markdown.js";
+import { render, renderWithNotes } from "./markdown.js";
+import { deleteNote, NoteError, parseNote, setNote } from "./notes.js";
 import {
   empty,
   hasMarkers,
@@ -36,6 +37,11 @@ import { githubUrl, hashFor, hasNow, home, lifeFolder, listed, parse, tabs } fro
 /** @typedef {import("./now.js").Sections} Sections */
 /** @typedef {{ text: string, sha: string }} Base */
 /** @typedef {{ sha: string, entries: [string, number][] }} Tree */
+/** @typedef {import("./notes.js").Target} Target */
+/**
+ * A markdown file as shown: its text and blob sha ("" when it can take no notes).
+ * @typedef {{ path: string, text: string, sha: string }} MdFile
+ */
 
 const IMAGE_TYPES = /** @type {Record<string, string>} */ ({
   png: "image/png",
@@ -51,11 +57,15 @@ function baseName(path) {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** The commit message for the NOW_FILE: `<folder>: <file> from the phone`. */
-function commitMessage() {
-  const file = baseName(config.nowFile);
-  const folder = baseName(folderOf(config.nowFile));
-  return folder ? `${folder}: ${file} from the phone` : `${file} from the phone`;
+/**
+ * A commit message from the phone: `<folder>: <what> <file> from the phone`.
+ * @param {string} path
+ * @param {string} [what] such as `note on `
+ */
+function commitMessage(path, what = "") {
+  const text = `${what}${baseName(path)} from the phone`;
+  const folder = baseName(folderOf(path));
+  return folder ? `${folder}: ${text}` : text;
 }
 
 /** @param {string} id */
@@ -453,7 +463,7 @@ commitButton.addEventListener("click", () => {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        message: commitMessage(),
+        message: commitMessage(config.nowFile),
         content: encodeBase64(text),
         sha: base.sha,
         branch: BRANCH,
@@ -588,12 +598,14 @@ function loadDiagrams(root) {
 }
 
 // Tap a table header to sort by that column: ascending, descending, then the file's order.
-// Empty cells stay last. A header with data-default-sort is sorted that way on load.
-function sortableTables() {
-  for (const table of content.querySelectorAll("table")) {
+// Empty cells stay last, and a row's note stays under it. A header with data-default-sort is
+// sorted that way on load.
+/** @param {HTMLElement} root */
+function sortableTables(root) {
+  for (const table of root.querySelectorAll("table")) {
     const body = table.tBodies[0];
     if (!body) continue;
-    const original = Array.from(body.rows);
+    const original = Array.from(body.rows).filter((row) => !row.classList.contains("note-row"));
     const headers = Array.from(table.querySelectorAll("thead th"));
     /**
      * @param {HTMLElement} th
@@ -613,7 +625,12 @@ function sortableTables() {
           return dir === "asc" ? c : -c;
         });
       }
-      for (const row of rows) body.appendChild(row);
+      closeNoteUi();
+      for (const row of rows) {
+        const next = row.nextElementSibling;
+        body.appendChild(row);
+        if (next?.classList.contains("note-row")) body.appendChild(next);
+      }
     };
     headers.forEach((h, col) => {
       const th = /** @type {HTMLElement} */ (h);
@@ -663,17 +680,323 @@ function crumbs(route) {
 }
 
 /**
- * @param {string} source
+ * A markdown file as JSON, for its blob sha too. Past GitHub's 1 MB limit for JSON the content
+ * is left out: the text is read raw then, and the file takes no notes.
  * @param {string} path
+ * @returns {Promise<MdFile>}
+ */
+async function readMarkdown(path) {
+  const reply = await gh(contentsPath(path));
+  if (!reply.ok) throw new Error(`Couldn't read ${path}: GitHub said ${reply.status}.`);
+  const data = await reply.json();
+  if (data.encoding === "base64") return { path, text: decodeBase64(data.content), sha: data.sha };
+  return { path, text: await (await raw(path)).text(), sha: "" };
+}
+
+/**
+ * @param {MdFile} file
  * @param {Route} route
  */
-function showMarkdown(source, path, route) {
+function showMarkdown(file, route) {
   const article = document.createElement("div");
   article.className = "markdown";
-  // Safe: markdown-it runs with raw HTML off, so the output holds only its own tags.
-  article.innerHTML = render(source, path, route.tab);
+  fillArticle(article, file, route);
   return article;
 }
+
+// ---- Notes (DESIGN.md → Notes) ----
+
+/**
+ * What each shown markdown article holds for notes.
+ * @type {WeakMap<HTMLElement, { file: MdFile, route: Route, targets: Target[] }>}
+ */
+const articles = new WeakMap();
+
+/**
+ * Render a file into its article, with note boxes' ✎ and ×, and remember it for notes.
+ * @param {HTMLElement} article
+ * @param {MdFile} file
+ * @param {Route} route
+ */
+function fillArticle(article, file, route) {
+  const notes = file.sha !== "";
+  const { html, targets } = renderWithNotes(file.text, file.path, route.tab, notes);
+  // Safe: render sanitizes its output with DOMPurify (DESIGN.md → Security).
+  article.innerHTML = html;
+  articles.set(article, { file, route, targets });
+  if (!notes) return;
+  article.dataset.notes = "";
+  for (const box of article.querySelectorAll(".note[data-note-block]")) {
+    const tools = document.createElement("span");
+    tools.className = "note-tools";
+    const edit = button("✎", "link icon note-edit", "Edit note");
+    const remove = button("×", "link icon note-delete", "Delete note");
+    tools.append(edit, remove);
+    box.prepend(tools);
+  }
+}
+
+/**
+ * @param {string} text
+ * @param {string} className
+ * @param {string} [label]
+ */
+function button(text, className, label) {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = className;
+  element.textContent = text;
+  if (label) element.setAttribute("aria-label", label);
+  return element;
+}
+
+/** Remove + note and the editor, and show any box the editor hid. */
+function closeNoteUi() {
+  for (const ui of content.querySelectorAll(".note-ui"))
+    (ui.closest(".note-ui-row") ?? ui).remove();
+  for (const block of content.querySelectorAll(".note-tapped")) {
+    block.classList.remove("note-tapped");
+  }
+  for (const box of content.querySelectorAll("div.note[hidden]")) {
+    box.removeAttribute("hidden");
+  }
+  disarmDelete();
+}
+
+/**
+ * Put an element under a block: after its note box if it has one, in a full-width row under a
+ * table row, at the end of a list item.
+ * @param {HTMLElement} article
+ * @param {Element} block
+ * @param {HTMLElement} element
+ */
+function placeUnder(article, block, element) {
+  const box = article.querySelector(`.note[data-note-block="${block.getAttribute("data-block")}"]`);
+  if (block instanceof HTMLTableRowElement) {
+    const row = document.createElement("tr");
+    row.className = "note-ui-row";
+    const cell = document.createElement("td");
+    cell.colSpan =
+      block.closest("table")?.querySelectorAll("thead th").length || block.cells.length;
+    cell.append(element);
+    row.append(cell);
+    (box?.closest("tr") ?? block).after(row);
+  } else if (box) box.after(element);
+  else if (block instanceof HTMLLIElement) block.append(element);
+  else block.after(element);
+}
+
+/**
+ * Show + note under a block.
+ * @param {HTMLElement} article
+ * @param {Element} block
+ */
+function showPlus(article, block) {
+  closeNoteUi();
+  block.classList.add("note-tapped");
+  const strip = document.createElement("div");
+  strip.className = "note-ui note-plus";
+  const add = button("+ note", "note-add");
+  add.addEventListener("click", () => openEditor(article, block, ""));
+  strip.append(add);
+  placeUnder(article, block, strip);
+}
+
+/**
+ * Open the editor under a block, with `text` in it; a block with a note has its box hidden.
+ * @param {HTMLElement} article
+ * @param {Element} block
+ * @param {string} text
+ * @param {string} [error]
+ */
+function openEditor(article, block, text, error = "") {
+  closeNoteUi();
+  const number = Number(block.getAttribute("data-block"));
+  block.classList.add("note-tapped");
+  const box = /** @type {HTMLElement | null} */ (
+    article.querySelector(`.note[data-note-block="${number}"]`)
+  );
+  if (box) box.hidden = true;
+  const editor = document.createElement("div");
+  editor.className = "note-ui note-editor";
+  const input = document.createElement("textarea");
+  input.rows = 3;
+  input.value = text;
+  input.setAttribute("autocapitalize", "sentences");
+  const bar = document.createElement("div");
+  bar.className = "note-editor-bar";
+  const errorLine = document.createElement("span");
+  errorLine.className = "note-error";
+  errorLine.textContent = error;
+  const cancel = button("Cancel", "link");
+  const save = button("Save", "primary");
+  bar.append(errorLine, cancel, save);
+  editor.append(input, bar);
+  placeUnder(article, block, editor);
+  cancel.addEventListener("click", closeNoteUi);
+  save.addEventListener("click", () => {
+    save.disabled = true;
+    errorLine.textContent = "Saving…";
+    errorLine.classList.add("busy");
+    commitNote(article, number, input.value).then(
+      (failure) => {
+        save.disabled = false;
+        errorLine.classList.remove("busy");
+        errorLine.textContent = failure;
+      },
+      (failure) => {
+        save.disabled = false;
+        errorLine.classList.remove("busy");
+        if (failure instanceof SignedOut) showAuth();
+        errorLine.textContent = message(failure);
+      },
+    );
+  });
+  input.focus();
+}
+
+/**
+ * Commit block `number`'s note, set to `text`, or deleted when `text` is null. Returns "" when
+ * done (the article is shown afresh), or what went wrong to show by the editor.
+ * @param {HTMLElement} article
+ * @param {number} number
+ * @param {string | null} text
+ */
+async function commitNote(article, number, text) {
+  const state = articles.get(article);
+  if (!state) return "This file can't take notes.";
+  const { file, route, targets } = state;
+  const target = targets[number];
+  let updated;
+  try {
+    updated = text === null ? deleteNote(file.text, target) : setNote(file.text, target, text);
+  } catch (error) {
+    if (error instanceof NoteError) return `Can't: ${error.message}.`;
+    throw error;
+  }
+  const reply = await gh(contentsPath(file.path), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: commitMessage(file.path, text === null ? "note removed from " : "note on "),
+      content: encodeBase64(updated),
+      sha: file.sha,
+      branch: BRANCH,
+    }),
+  });
+  if (reply.status === 409 || reply.status === 422) {
+    await reloadAfterConflict(article, target, text);
+    return "";
+  }
+  if (!reply.ok) throw new Error(`Couldn't save: GitHub said ${reply.status}.`);
+  const data = await reply.json();
+  // Show what was committed: a fresh read may still be GitHub's old copy for a moment.
+  fillArticle(article, { path: file.path, text: updated, sha: data.content.sha }, route);
+  afterFill(article);
+  status("view-status", text === null ? "Note deleted." : "Note committed.");
+  return "";
+}
+
+/**
+ * The file moved on GitHub: show it afresh and reopen the editor, with the typed text, on the
+ * block whose source is the same; if none is, keep the text in the status line.
+ * @param {HTMLElement} article
+ * @param {Target} target
+ * @param {string | null} text
+ */
+async function reloadAfterConflict(article, target, text) {
+  const state = articles.get(article);
+  if (!state) return;
+  const file = await readMarkdown(state.file.path);
+  fillArticle(article, file, state.route);
+  afterFill(article);
+  const targets = articles.get(article)?.targets ?? [];
+  const number = targets.findIndex((t) => t.key === target.key && t.row === target.row);
+  const block = number >= 0 ? article.querySelector(`[data-block="${number}"]`) : null;
+  const moved = "The file changed on GitHub: reloaded.";
+  if (text === null) {
+    status("view-status", `${moved} Check it, then delete again.`, true);
+  } else if (block) {
+    openEditor(article, block, text, `${moved} Save again.`);
+  } else {
+    status("view-status", `${moved} The block is gone; your note: ${text}`, true);
+  }
+}
+
+/**
+ * After an article's HTML is set: images, diagrams and sorting.
+ * @param {HTMLElement} article
+ */
+function afterFill(article) {
+  loadImages(article);
+  sortableTables(article);
+}
+
+// Delete takes two taps: the first arms it for a few seconds.
+/** @type {{ button: HTMLElement, timer: ReturnType<typeof setTimeout> } | null} */
+let armedDelete = null;
+
+function disarmDelete() {
+  if (!armedDelete) return;
+  clearTimeout(armedDelete.timer);
+  armedDelete.button.textContent = "×";
+  armedDelete.button.classList.remove("armed");
+  armedDelete = null;
+}
+
+// Whether text was selected when the tap began: such a tap only clears the selection.
+let selectionAtDown = false;
+content.addEventListener(
+  "pointerdown",
+  () => {
+    selectionAtDown = !(document.getSelection()?.isCollapsed ?? true);
+  },
+  { passive: true },
+);
+
+content.addEventListener("click", (event) => {
+  const target = /** @type {Element} */ (event.target);
+  const article = /** @type {HTMLElement | null} */ (target.closest(".markdown[data-notes]"));
+  if (target.closest(".note-ui")) return;
+  if (!article) {
+    closeNoteUi();
+    return;
+  }
+  const box = target.closest(".note[data-note-block]");
+  if (box) {
+    const number = box.getAttribute("data-note-block");
+    const block = article.querySelector(`[data-block="${number}"]`);
+    const state = articles.get(article);
+    if (!block || !state) return;
+    if (target.closest(".note-edit")) {
+      const line = state.file.text.split(/\r?\n/)[state.targets[Number(number)].note] ?? "";
+      openEditor(article, block, parseNote(line)?.text ?? "");
+    } else if (target.closest(".note-delete")) {
+      const remove = /** @type {HTMLElement} */ (target.closest(".note-delete"));
+      if (armedDelete?.button !== remove) {
+        closeNoteUi();
+        remove.textContent = "Tap again to delete";
+        remove.classList.add("armed");
+        armedDelete = { button: remove, timer: setTimeout(disarmDelete, 4000) };
+        return;
+      }
+      disarmDelete();
+      status("view-status", "Deleting…");
+      commitNote(article, Number(number), null).then(
+        (failure) => failure && status("view-status", failure, true),
+        (error) => handle(error, "view-status"),
+      );
+    }
+    return;
+  }
+  if (selectionAtDown || target.closest("a, input, th, summary, button, textarea")) return;
+  const block = target.closest("[data-block]");
+  if (!block || !article.contains(block) || block.hasAttribute("data-noted")) {
+    closeNoteUi();
+    return;
+  }
+  if (!block.classList.contains("note-tapped")) showPlus(article, block);
+});
 
 /**
  * @param {Route} route
@@ -698,7 +1021,7 @@ async function folderView(route, entries) {
   }
   const readme = entries.get(`${prefix}README.md`) === 0 ? `${prefix}README.md` : "";
   const parts = [];
-  if (readme) parts.push(showMarkdown(await (await raw(readme)).text(), readme, route));
+  if (readme) parts.push(showMarkdown(await readMarkdown(readme), route));
   parts.push(list);
   return parts;
 }
@@ -714,6 +1037,7 @@ async function fileView(route) {
     img.alt = route.path;
     return [img];
   }
+  if (extension(route.path) === "md") return [showMarkdown(await readMarkdown(route.path), route)];
   const reply = await raw(route.path);
   const bytes = new Uint8Array(await reply.arrayBuffer());
   if (bytes.subarray(0, 8000).includes(0)) {
@@ -723,7 +1047,6 @@ async function fileView(route) {
     return [note];
   }
   const text = new TextDecoder().decode(bytes);
-  if (extension(route.path) === "md") return [showMarkdown(text, route.path, route)];
   const pre = document.createElement("pre");
   pre.className = "plain";
   pre.textContent = text;
@@ -770,7 +1093,7 @@ async function showView(route) {
     setLink(githubUrl(route.path, shownFolder, BRANCH));
     status("view-status", "");
     loadImages(content);
-    sortableTables();
+    sortableTables(content);
     scrollTo(route.anchor);
   } catch (error) {
     if (mine === generation) handle(error, "view-status");

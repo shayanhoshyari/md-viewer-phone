@@ -3,7 +3,7 @@
 ## Purpose
 
 A phone-friendly page, added to the iPhone home screen, for writing one notes file, `now.md`,
-and reading the rest of a private GitHub repo. Each user signs in with their own GitHub login.
+reading the rest of a private GitHub repo, and leaving md-viewer's notes on its markdown files. Each user signs in with their own GitHub login.
 A phone companion to md-viewer: it renders markdown the same way, from GitHub instead of disk.
 
 ## Architecture
@@ -21,7 +21,7 @@ flowchart LR
   phone -- "load the page and its settings" --> assets
   phone -- "sign in, renew" --> token
   token -- "code + client secret → tokens" --> login
-  phone -- "read files, commit now.md<br>with the user's token" --> api
+  phone -- "read files, commit now.md and notes<br>with the user's token" --> api
 ```
 
 | Part | Does | Holds |
@@ -92,8 +92,8 @@ Token expiry is GitHub's default for Apps and stays on.
 | Tab | Route | Shows | Writable |
 |---|---|---|---|
 | **Now** | `#now`, the default | `NOW_FILE` as three text boxes, and Commit | yes |
-| **Life** | `#life/<path>` | the folder holding `TODO_FILE`; opens on that file, or on the folder when the file is missing | no |
-| **Repo** | `#repo/<path>` | the whole repo | no |
+| **Life** | `#life/<path>` | the folder holding `TODO_FILE`; opens on that file, or on the folder when the file is missing | [notes](#notes) only |
+| **Repo** | `#repo/<path>` | the whole repo | [notes](#notes) only |
 
 - Routes are the URL hash, so the back button and links work. `?a=<id>` after a path scrolls to
   a heading.
@@ -216,7 +216,8 @@ Link labels say where a link goes:
 | Data | From | Cached |
 |---|---|---|
 | File list | `GET /repos/{owner}/{repo}/git/trees/main?recursive=1` | in `localStorage` by tree `sha`; refreshed on open when `main` has moved |
-| A file | `GET /repos/{owner}/{repo}/contents/{path}`, `Accept: application/vnd.github.raw` | no |
+| A markdown file | `GET /repos/{owner}/{repo}/contents/{path}` as JSON, for its blob `sha` too; past GitHub's 1 MB limit for JSON, the text again as raw | no |
+| Any other file | the same, `Accept: application/vnd.github.raw` | no |
 | A repo image in markdown | the same, shown as a `blob:` URL, since the repo is private | no |
 
 | Listing | Rule |
@@ -231,7 +232,7 @@ Other files show as plain text.
 | In the file | On the page | md-viewer differs |
 |---|---|---|
 | Raw HTML | what the sanitizer allows: `<details>`, `<br>`, `<kbd>`, `<sub>`, `<sup>` | |
-| HTML comments | removed | |
+| HTML comments | removed, keeping line numbers; a [note](#notes) shows as a yellow box | |
 | `[ ]`, `[x]` opening a list item | a disabled checkbox | |
 | Tables | sort by tapping a header, empty cells last; `<!-- default-sort: <column> [asc\|desc] -->` above one sets how it opens | |
 | H2–H6 | numbered `1.`, `1.1.`, … | `<!-- section-numbers: false -->` is not read |
@@ -243,6 +244,61 @@ Other files show as plain text.
 | `mermaid`, `plantuml`, `puml` fences | an image from mermaid.ink or plantuml.com, on a white card, with the source collapsed under **Diagram source**; if it fails to load, the source opens | Mermaid is drawn locally |
 | Math | stays a code block | rendered |
 
+### Notes
+
+md-viewer's notes (its DESIGN.md → Notes), left from the phone: a short comment on a block or a
+table row of a markdown file in Life or Repo, committed to that file for an agent to act on.
+
+```markdown
+A paragraph.
+<!-- note: tighten this -->
+
+| Acme | open | <!-- note: follow up by Friday -->
+```
+
+- **Format**, as md-viewer's: `<!-- note: <text> -->` ending its line, before it only
+  whitespace (a note line) or a table row ending in `|` (a row note). In the text a line break
+  is `\n` (the text `\n` itself `\\n`), `|` is `\|`, and `-->` becomes `-- >`; spaces within a
+  line are collapsed and blank lines cut to one. md-viewer's `note "<quote>":` form shows its
+  quote above the text; the phone writes none.
+- **Blocks**, as md-viewer's: top-level blocks, the items of top-level lists, and each table
+  body row. A raw HTML block takes none. Each carries `data-block="<n>"`, numbered in order from
+  markdown-it's line map, and `data-noted` if it has a note.
+- **Placement**, as md-viewer's: a note line goes after the block and any notes already below
+  it, indented to the item's content column on a list item; a row note is appended to the row's
+  line after one space. One note per block: saving on a block that has one replaces it, the
+  first if it has several. md-viewer places notes the same way, by a separate implementation in
+  Python; a difference between the two is a bug, a minor one, as notes last hours.
+- **Showing**: each note is a yellow box under its block, a row's in a full-width row under it,
+  with ✎ and ×. Sorting a table keeps each row's note under it. Now's Preview shows the boxes
+  without the buttons.
+- **Adding**: the phone's stand-in for md-viewer's hover is a tap. A tap on a block or row
+  without a note, but not on a link, a checkbox, a table header, a `<summary>` or a note box,
+  highlights it and shows **+ note** in a strip under it; one block at a time, and a tap
+  elsewhere hides it. A tap while text is selected only clears the selection. Tapping
+  **+ note** opens the editor there: a text box, **Cancel** and **Save**. On a block with a
+  note, its ✎ opens the editor with the note's text. A table's header row doesn't target the
+  table, as tapping a header sorts.
+- **Scrolling** is left alone: the tap is the `click` event, which iOS sends only for a short
+  touch that doesn't move, so dragging, stopping a fling and press-and-hold selection show
+  nothing. The page adds no touch handlers for notes.
+- **Deleting**: × takes two taps, the first arming it for 4 seconds, as Discard.
+- **Saving** rebuilds the file's text and commits it with `PUT /repos/{owner}/{repo}/contents/{path}`
+  and the blob `sha` the page read, message `<folder>: note on <file> from the phone`
+  (`note on <file> from the phone` at the repo root), deleting `<folder>: note removed from
+  <file> from the phone`. The page then shows the text it committed, not a fresh read, which
+  GitHub may serve stale for a moment.
+- **Only notes change**: before each commit the page removes every note from the old and the new
+  text (a note line whole, a row note with the space before it) and refuses unless what is
+  left is identical, line endings and the final newline included.
+- **The file moved on GitHub** (`409` or `422`): the page reads it again and shows it, reopens
+  the editor with the typed text on the block whose source is the same, and says so; Save
+  again commits on the new version. If no block matches, the text stays in the status line to
+  copy. Nothing is merged.
+- **Failing or offline**: the editor stays open with the text and the error under it; nothing
+  is queued.
+- Each note is a commit by whoever is signed in, who needs write access to the repo.
+
 The page holds no diagram library and inserts no SVG markup: a diagram is an `<img>` whose URL
 carries the encoded source, so both services see the diagram's text.
 
@@ -251,6 +307,8 @@ carries the encoded source, so both services see the diagram's text.
 | Where | Limit |
 |---|---|
 | Preview's task toggle | a task inside a `>` quote or an HTML comment throws the checkbox count off |
+| Notes | a note on a whole table, or quoting selected text, is md-viewer only |
+| Notes | a file past GitHub's 1 MB limit for JSON reads, which gives no `sha` with the text, takes no notes |
 | Images | raw HTML `<img src="relative/path.png">` stays broken; only markdown-syntax images are fetched from the repo |
 | Images | `style` is stripped, so `min-width` and the like are dropped |
 | PlantUML | needs `CompressionStream("deflate-raw")`, iOS Safari 16.4 or later; a syntax error comes back as a picture of the error |
@@ -264,7 +322,8 @@ How these layers work, and why: [docs/web-security.md](docs/web-security.md).
 |---|---|
 | A stranger opens the page | nothing private is in it: everything comes from GitHub, as the signed-in user. `/config.json` is a public static file and not secret |
 | A token leaks | the access token dies within 8 hours. The refresh token is good for 6 months, so a lost phone is [revoked](SETUP.md#revoke-a-lost-phones-login) |
-| The token can do more than the page | it has contents read and write on the repos the App is installed on, so install it on the one repo. That only `now.md` is editable is the page's limit, not the token's |
+| The token can do more than the page | it has contents read and write on the repos the App is installed on, so install it on the one repo. That only `now.md` and notes are written is the page's limit, not the token's |
+| A note commit changes more than notes | refused before the `PUT`: with every note removed, the old and new text must be identical ([Notes](#notes)) |
 | A repo file carries script | DOMPurify's allowlist, below; then the CSP, which blocks inline script even if the sanitizer misses something. Every script, the libraries included, is served from the Worker |
 | A repo file carries a tracking pixel | accepted: `img-src` allows any `https:` host, for outside images and the diagram services. An `<img>` can't run code or reach the page, and the host doesn't get the page's address (`no-referrer`), but it sees that someone asked. No proxy sits in between |
 | Someone else calls `/api/token` | `POST` only, from no `Origin` or its own, with a JSON `code` and `code_verifier` or a JSON `refresh_token`. It returns only the tokens and their lifetimes, or GitHub's error name; a refused request gets a bare error, never anything it sent. Which status a refusal gets is up to the framework |
@@ -276,7 +335,7 @@ The sanitizer's allowlist:
 | | Allowed |
 |---|---|
 | Tags | what markdown-it makes, plus `details`, `summary`, `br`, `kbd`, `sub`, `sup` |
-| Attributes | `href`, `src`, `alt`, `title`, `id`, `class`, `target`, `rel`, `start`, `open`, `width`, `height`, `data-*` |
+| Attributes | `href`, `src`, `alt`, `title`, `id`, `class`, `target`, `rel`, `start`, `open`, `width`, `height`, `colspan`, `data-*` |
 | On `input` | only `type`, `checked`, `disabled`; any `input` is forced to a disabled checkbox |
 | Never | `style`, event handlers, `iframe`, `form`, `script` |
 | Ids | prefixed `user-content-`, as on GitHub, so a heading can't shadow a page global |
@@ -300,11 +359,12 @@ X-Content-Type-Options: nosniff
 | `github-app.json` | the GitHub App's settings, as a manifest |
 | `worker/index.js` | the Worker: `/api/token`, on Hono, with the body checked by Valibot |
 | `public/index.html`, `style.css`, `manifest.webmanifest`, `icons/` | the page's shell and its home-screen icons |
-| `public/app.js` | tabs, Now's sync and Commit, the Life and Repo views |
+| `public/app.js` | tabs, Now's sync and Commit, the Life and Repo views, notes' tap, editor and commit |
 | `public/github.js` | sign-in, renewal and GitHub calls |
 | `public/now.js` | Now's split, rebuild and merge, the task toggle and the link labels |
 | `public/routes.js` | the hash routes and link resolving |
-| `public/markdown.js` | markdown-it and the sanitizer, set up for the page |
+| `public/markdown.js` | markdown-it and the sanitizer, set up for the page; note boxes and `data-block` |
+| `public/notes.js` | notes: the format, where a block's note goes, setting and deleting one, the only-notes check |
 | `public/diagrams.js` | the Mermaid and PlantUML image URLs |
 | `public/config.js` | the settings, read from `/config.json` and checked |
 | `public/_headers` | the security headers |
@@ -315,4 +375,4 @@ X-Content-Type-Options: nosniff
 | `Makefile` | `dev`, `vendor`, `assets`, `lint`, `format`, `test`, `serve`, `deploy` |
 
 The page is plain ES modules with no build step. Logic that can be a pure function is one (in
-`now.js`, `routes.js`, `diagrams.js`), and is tested.
+`now.js`, `notes.js`, `routes.js`, `diagrams.js`), and is tested.

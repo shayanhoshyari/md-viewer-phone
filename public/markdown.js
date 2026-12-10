@@ -3,17 +3,38 @@
 // DESIGN.md → Life and Repo.
 
 import { mermaidUrl } from "./diagrams.js";
+import { groupEnd, noteLine, noteTargets, onRow, parseNote } from "./notes.js";
 import { hashFor, resolve, slug } from "./routes.js";
 
 /** @typedef {import("./routes.js").Tab} Tab */
-/** @typedef {{ path: string, tab: Tab, seen: Map<string, number> }} Env */
+/** @typedef {import("./notes.js").Target} Target */
+/**
+ * `notes` turns on `data-block` and fills `targets`, one per block that can take a note.
+ * @typedef {{ path: string, tab: Tab, seen: Map<string, number>, notes: boolean, targets: Target[] }} Env
+ */
 
 const DEFAULT_SORT_RE = /^<!-- default-sort: (.+?)(?: (asc|desc))? -->$/;
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
 
 /**
- * Remove HTML comments outside fenced code, keeping `default-sort` lines, which the renderer
- * turns into a sort on the table that follows.
+ * Keep a comment if it is a `default-sort` line, which the renderer turns into a sort on the
+ * table that follows, or the note that ends its line.
+ * @param {string} comment
+ * @param {number} offset where it starts in `text`
+ * @param {string} text
+ */
+function keepComment(comment, offset, text) {
+  if (DEFAULT_SORT_RE.test(comment.trim())) return true;
+  if (comment.includes("\n")) return false;
+  const start = text.lastIndexOf("\n", offset - 1) + 1;
+  const end = text.indexOf("\n", offset);
+  const line = text.slice(start, end < 0 ? undefined : end);
+  return parseNote(line) !== null && line.slice(offset - start + comment.length).trim() === "";
+}
+
+/**
+ * Remove HTML comments outside fenced code, keeping `default-sort` lines and notes. A removed
+ * comment leaves its line breaks, so line numbers stay those of the file, which notes need.
  * @param {string} source
  */
 export function stripComments(source) {
@@ -23,9 +44,10 @@ export function stripComments(source) {
   let fence = "";
   const flush = () => {
     if (chunk.length === 0) return;
-    const text = chunk
-      .join("\n")
-      .replace(/<!--[\s\S]*?-->/g, (c) => (DEFAULT_SORT_RE.test(c.trim()) ? c : ""));
+    const joined = chunk.join("\n");
+    const text = joined.replace(/<!--[\s\S]*?-->/g, (c, offset) =>
+      keepComment(c, offset, joined) ? c : c.replace(/[^\n]/g, ""),
+    );
     out.push(...text.split("\n"));
     chunk = [];
   };
@@ -131,6 +153,91 @@ md.core.ruler.push("section_numbers", (state) => {
   tokens.splice(Math.max(afterH1, 0), 0, toc);
 });
 
+/**
+ * A note box; the block numbering adds `data-note-block`.
+ * @param {import("./notes.js").Note} note
+ */
+function noteHtml(note) {
+  const esc = md.utils.escapeHtml;
+  const quote = note.quote ? `<div class="note-quote">${esc(note.quote)}</div>` : "";
+  return `<div class="note">${quote}<div class="note-text">${esc(note.text)}</div></div>\n`;
+}
+
+// Notes (DESIGN.md → Notes): a note line becomes a box in place, a row's note a box in a
+// full-width row under it. Note tokens get `meta.note`; their map is the note's line (for a
+// row note, the row's).
+md.core.ruler.push("note_boxes", (state) => {
+  const lines = state.src.split("\n");
+  const tokens = state.tokens;
+  let columns = 0;
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.type === "html_block" && token.map) {
+      const content = token.content.replace(/\n+$/, "");
+      const note = content.includes("\n") ? null : parseNote(content);
+      if (note && !onRow(note)) {
+        token.content = noteHtml(note);
+        token.meta = { note: true };
+      }
+    } else if (token.type === "thead_open") {
+      const close = groupEnd(tokens, index);
+      columns = tokens.slice(index, close).filter((t) => t.type === "th_open").length;
+    } else if (token.type === "tr_open" && token.map && tokens[index - 1].type !== "thead_open") {
+      const note = parseNote(lines[token.map[0]] ?? "");
+      if (note && onRow(note)) {
+        const box = new state.Token("html_block", "", 0);
+        box.map = [token.map[0], token.map[1]];
+        box.level = token.level;
+        box.meta = { note: true };
+        box.content = `<tr class="note-row"><td colspan="${columns}">${noteHtml(note)}</td></tr>\n`;
+        tokens.splice(groupEnd(tokens, index) + 1, 0, box);
+      }
+    }
+  }
+});
+
+// The block types whose renderer writes the opening token's attributes; any other block gets
+// a wrapper to carry them.
+const ATTR_OPENERS = new Set([
+  ...["paragraph_open", "heading_open", "bullet_list_open", "ordered_list_open"],
+  ...["list_item_open", "blockquote_open", "tr_open", "hr"],
+]);
+
+// Number the blocks that can take a note with `data-block` (`data-noted` if they have one) and
+// their note boxes with `data-note-block`; keep the targets in env for the page.
+md.core.ruler.push("note_targets", (state) => {
+  const env = /** @type {Env} */ (state.env);
+  if (!env.notes) return;
+  const tokens = state.tokens;
+  const targets = noteTargets(tokens, state.src);
+  env.targets = targets.map(([, , target]) => target);
+  /** @type {Map<number, import("markdown-it").Token>} */
+  const boxes = new Map();
+  for (const token of tokens) if (noteLine(token) >= 0) boxes.set(noteLine(token), token);
+  for (let number = targets.length - 1; number >= 0; number--) {
+    const [first, last, target] = targets[number];
+    const box = target.note >= 0 ? boxes.get(target.note) : undefined;
+    if (box) {
+      box.content = box.content.replace(
+        '<div class="note"',
+        `<div class="note" data-note-block="${number}"`,
+      );
+    }
+    const opening = tokens[first];
+    if (ATTR_OPENERS.has(opening.type)) {
+      opening.attrSet("data-block", String(number));
+      if (box) opening.attrSet("data-noted", "");
+      continue;
+    }
+    const before = new state.Token("html_block", "", 0);
+    before.content = `<div class="md-block" data-block="${number}"${box ? " data-noted" : ""}>\n`;
+    const after = new state.Token("html_block", "", 0);
+    after.content = "</div>\n";
+    tokens.splice(last + 1, 0, after);
+    tokens.splice(first, 0, before);
+  }
+});
+
 md.renderer.rules.link_open = (tokens, i, options, env, self) => {
   const token = tokens[i];
   const { path, tab } = /** @type {Env} */ (env);
@@ -193,7 +300,7 @@ const PURIFY = {
   ],
   ALLOWED_ATTR: [
     ...["href", "title", "alt", "src", "id", "class", "target", "rel", "start", "open"],
-    ...["type", "checked", "disabled", "width", "height"],
+    ...["type", "checked", "disabled", "width", "height", "colspan"],
   ],
   // Ids get GitHub's `user-content-` prefix, so a heading can't shadow a page global.
   SANITIZE_NAMED_PROPS: true,
@@ -219,7 +326,20 @@ purify.addHook("afterSanitizeAttributes", (node) => {
  * @param {Tab} tab the tab it is shown in
  */
 export function render(source, path, tab) {
+  return renderWithNotes(source, path, tab, false).html;
+}
+
+/**
+ * Render a repo markdown file to sanitized HTML, with its blocks numbered for notes, and the
+ * targets of those blocks by number.
+ * @param {string} source
+ * @param {string} path
+ * @param {Tab} tab
+ * @param {boolean} [notes]
+ */
+export function renderWithNotes(source, path, tab, notes = true) {
   /** @type {Env} */
-  const env = { path, tab, seen: new Map() };
-  return purify.sanitize(md.render(stripComments(source), env), PURIFY);
+  const env = { path, tab, seen: new Map(), notes, targets: [] };
+  const html = purify.sanitize(md.render(stripComments(source), env), PURIFY);
+  return { html, targets: env.targets };
 }

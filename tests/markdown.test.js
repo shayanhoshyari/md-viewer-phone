@@ -25,21 +25,34 @@ beforeAll(async () => {
 const FILE = "notes/home/plans/p.md";
 
 describe("stripComments", () => {
-  it("drops comments outside fences and keeps default-sort lines", () => {
+  it("drops comments outside fences, keeping their line breaks, default-sort lines and notes", () => {
     const source = [
-      "a <!-- note --> b",
+      "a <!-- c --> b",
       "<!--",
       "multi",
       "-->",
       "<!-- default-sort: Due desc -->",
+      "<!-- note: kept -->",
+      "| x | <!-- c --> | <!-- note: row -->",
+      "a <!-- note: not at a line's start --> b",
       "```",
       "<!-- kept in code -->",
       "```",
     ].join("\n");
     expect(markdown.stripComments(source)).toBe(
-      ["a  b", "", "<!-- default-sort: Due desc -->", "```", "<!-- kept in code -->", "```"].join(
-        "\n",
-      ),
+      [
+        "a  b",
+        "",
+        "",
+        "",
+        "<!-- default-sort: Due desc -->",
+        "<!-- note: kept -->",
+        "| x |  | <!-- note: row -->",
+        "a  b",
+        "```",
+        "<!-- kept in code -->",
+        "```",
+      ].join("\n"),
     );
   });
 });

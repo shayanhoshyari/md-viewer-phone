@@ -546,3 +546,122 @@ th[data-sort="desc"]::after {
   border: 1px solid var(--line);
   border-radius: 4px;
 }
+
+/* Notes (DESIGN.md → Notes): yellow boxes, the tapped block, + note and the editor. */
+.markdown .note {
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 6px;
+  margin: 6px 0 12px;
+  padding: 6px 10px;
+  font-size: 15px;
+}
+
+.markdown .note-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.markdown .note-quote {
+  color: var(--muted);
+  font-style: italic;
+  border-left: 3px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  padding-left: 8px;
+  margin-bottom: 4px;
+}
+
+.markdown .note-tools {
+  float: right;
+  margin: -4px -6px 0 8px;
+  white-space: nowrap;
+}
+
+.markdown .note-tools .link.icon {
+  min-width: 32px;
+  padding: 4px 6px;
+  font-size: 17px;
+}
+
+.markdown .note-tools .note-delete.armed {
+  color: var(--error);
+  font-size: 13px;
+}
+
+.markdown td .note {
+  margin: 0;
+}
+
+.markdown .note-row > td,
+.markdown .note-ui-row > td {
+  padding: 4px;
+}
+
+.markdown .note-tapped {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 4px;
+}
+
+.markdown .note-plus {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px 0 8px;
+}
+
+.markdown .note-ui-row .note-plus {
+  margin: 0;
+}
+
+.note-add {
+  background: var(--accent);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.markdown .note-editor {
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px;
+  margin: 6px 0 12px;
+  background: var(--bg);
+  font-size: 16px;
+}
+
+.markdown .note-editor textarea {
+  display: block;
+  min-height: 0;
+  height: 5.5em;
+  min-width: 240px;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+.markdown .note-editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.markdown .note-editor-bar .primary {
+  padding: 6px 18px;
+}
+
+.markdown .note-error {
+  flex: 1;
+  color: var(--error);
+  font-size: 13px;
+}
+
+.markdown .note-error.busy {
+  color: var(--muted);
+}
