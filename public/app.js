@@ -830,7 +830,7 @@ function openEditor(article, block, text, error = "") {
   errorLine.textContent = error;
   const cancel = button("Cancel", "link");
   const save = button("Save", "primary");
-  bar.append(errorLine, cancel, save);
+  bar.append(save, cancel, errorLine);
   editor.append(input, bar);
   placeUnder(article, block, editor);
   cancel.addEventListener("click", closeNoteUi);

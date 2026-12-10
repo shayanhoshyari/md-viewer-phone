@@ -571,8 +571,8 @@ th[data-sort="desc"]::after {
 }
 
 .markdown .note-tools {
-  float: right;
-  margin: -4px -6px 0 8px;
+  float: left;
+  margin: -4px 6px 0 -6px;
   white-space: nowrap;
 }
 
@@ -596,6 +596,15 @@ th[data-sort="desc"]::after {
   padding: 4px;
 }
 
+/* In a table wider than the screen, a note row's content stays in view, as wide as the
+   screen, wherever the table is scrolled. */
+.markdown .note-row > td > *,
+.markdown .note-ui-row > td > * {
+  position: sticky;
+  left: 4px;
+  max-width: calc(100vw - 2 * var(--pad) - 10px);
+}
+
 .markdown .note-tapped {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-radius: 4px;
@@ -603,7 +612,7 @@ th[data-sort="desc"]::after {
 
 .markdown .note-plus {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   margin: 4px 0 8px;
 }
 

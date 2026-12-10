@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1 - 2026-12-10
+
+- Notes' buttons sit on the left: ✎ and ×, + note, and Save and Cancel. In a table wider than
+  the screen, the note boxes, + note and the editor stay in view however far it is scrolled.
+
 ## 0.14.0 - 2026-12-10
 
 - Notes, as in md-viewer: in Life and Repo, tap a paragraph, list item or table row and tap

@@ -272,6 +272,10 @@ A paragraph.
 - **Showing**: each note is a yellow box under its block, a row's in a full-width row under it,
   with ✎ and ×. Sorting a table keeps each row's note under it. Now's Preview shows the boxes
   without the buttons.
+- **Layout**: buttons sit on the left: ✎ and × before the note's text, + note at the strip's
+  start, Save and Cancel before the editor's message. In a table wider than the screen, what a
+  note row holds (box, + note, editor) stays in view and no wider than the screen, wherever the
+  table is scrolled.
 - **Adding**: the phone's stand-in for md-viewer's hover is a tap. A tap on a block or row
   without a note, but not on a link, a checkbox, a table header, a `<summary>` or a note box,
   highlights it and shows **+ note** in a strip under it; one block at a time, and a tap
