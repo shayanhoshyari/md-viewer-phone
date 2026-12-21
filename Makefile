@@ -20,9 +20,11 @@ vendor:
 assets:
 	@if [ -f public/icons/files.toml ]; then google-tool files pull public/icons; fi
 
+# Check only; `make format` applies Biome's fixes.
 lint: _check_mise
-	$(RUN) npx biome check .
-	$(RUN) npx tsc --noEmit
+	@test -d node_modules || { echo "node_modules missing; run make dev first" >&2; exit 1; }
+	$(RUN) npx --no-install biome check .
+	$(RUN) npx --no-install tsc --noEmit
 
 format: _check_mise
 	$(RUN) npx biome check --write .
