@@ -231,6 +231,7 @@ Other files show as plain text.
 
 | In the file | On the page | md-viewer differs |
 |---|---|---|
+| YAML front matter | a panel above the document, [below](#front-matter) | |
 | Raw HTML | what the sanitizer allows: `<details>`, `<br>`, `<kbd>`, `<sub>`, `<sup>` | |
 | HTML comments | removed, keeping line numbers; a [note](#notes) shows as a yellow box | |
 | `[ ]`, `[x]` opening a list item | a disabled checkbox | |
@@ -243,6 +244,22 @@ Other files show as plain text.
 | An image from another host | loaded from it, at the file's `width` and `height`; in a table cell it keeps its width, and the table scrolls sideways | |
 | `mermaid`, `plantuml`, `puml` fences | an image from mermaid.ink or plantuml.com, on a white card, with the source collapsed under **Diagram source**; if it fails to load, the source opens | Mermaid is drawn locally |
 | Math | stays a code block | rendered |
+
+#### Front matter
+
+As md-viewer's: when a markdown file's first line is `---`, everything up to the next `---` line
+is front matter. With no closing line there is none, and the file renders as it is.
+
+- It shows as a bordered panel above the document, always open: each field's label above its
+  value on a narrow screen, beside it on a wide one.
+- Text shows as text, a list of plain values as bullets, and anything nested as formatted YAML.
+  Every value is read as text, so `2026-01-02` and `yes` keep their spelling. YAML comments are
+  not shown.
+- Invalid YAML, or YAML that isn't a set of fields, shows as literal text. Empty front matter
+  shows no panel.
+- Its lines are blanked before rendering, not removed, so line numbers stay the file's, which
+  [notes](#notes) need. The panel takes no notes.
+- Now's Preview has no panel: a box is part of a file, and may open with a `---` rule.
 
 ### Notes
 
@@ -262,7 +279,8 @@ A paragraph.
   line are collapsed and blank lines cut to one. md-viewer's `note "<quote>":` form shows its
   quote above the text; the phone writes none.
 - **Blocks**, as md-viewer's: top-level blocks, the items of top-level lists, and each table
-  body row. A raw HTML block takes none. Each carries `data-block="<n>"`, numbered in order from
+  body row. A raw HTML block takes none, and
+  neither does the front matter panel. Each carries `data-block="<n>"`, numbered in order from
   markdown-it's line map, and `data-noted` if it has a note.
 - **Placement**, as md-viewer's: a note line goes after the block and any notes already below
   it, indented to the item's content column on a list item; a row note is appended to the row's
@@ -338,8 +356,8 @@ The sanitizer's allowlist:
 
 | | Allowed |
 |---|---|
-| Tags | what markdown-it makes, plus `details`, `summary`, `br`, `kbd`, `sub`, `sup` |
-| Attributes | `href`, `src`, `alt`, `title`, `id`, `class`, `target`, `rel`, `start`, `open`, `width`, `height`, `colspan`, `data-*` |
+| Tags | what markdown-it makes, plus `details`, `summary`, `br`, `kbd`, `sub`, `sup`, and `aside`, `dl`, `dt`, `dd` for the front matter panel |
+| Attributes | `href`, `src`, `alt`, `title`, `id`, `class`, `target`, `rel`, `start`, `open`, `width`, `height`, `colspan`, `data-*`, `aria-*` |
 | On `input` | only `type`, `checked`, `disabled`; any `input` is forced to a disabled checkbox |
 | Never | `style`, event handlers, `iframe`, `form`, `script` |
 | Ids | prefixed `user-content-`, as on GitHub, so a heading can't shadow a page global |
@@ -367,13 +385,13 @@ X-Content-Type-Options: nosniff
 | `public/github.js` | sign-in, renewal and GitHub calls |
 | `public/now.js` | Now's split, rebuild and merge, the task toggle and the link labels |
 | `public/routes.js` | the hash routes and link resolving |
-| `public/markdown.js` | markdown-it and the sanitizer, set up for the page; note boxes and `data-block` |
+| `public/markdown.js` | markdown-it and the sanitizer, set up for the page; the front matter panel, note boxes and `data-block` |
 | `public/notes.js` | notes: the format, where a block's note goes, setting and deleting one, the only-notes check |
 | `public/diagrams.js` | the Mermaid and PlantUML image URLs |
 | `public/config.js` | the settings, read from `/config.json` and checked |
 | `public/_headers` | the security headers |
 | `public/404.html` | the answer for any path that isn't a file or `/api/token` |
-| `public/vendor/` | markdown-it and DOMPurify, copied from `node_modules` by `make vendor`, gitignored; loaded as plain scripts that set the globals `markdownit` and `DOMPurify` |
+| `public/vendor/` | markdown-it, DOMPurify and js-yaml, copied from `node_modules` by `make vendor`, gitignored; loaded as plain scripts that set the globals `markdownit`, `DOMPurify` and `jsyaml` |
 | `types/` | declarations for the type checker, such as those globals |
 | `tests/` | Vitest, offline, with `fetch` stubbed; the markdown tests run under jsdom, since DOMPurify needs a DOM |
 | `Makefile` | `dev`, `vendor`, `assets`, `lint`, `format`, `test`, `serve`, `deploy` |

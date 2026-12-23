@@ -14,6 +14,7 @@ vendor:
 	mkdir -p public/vendor
 	cp node_modules/markdown-it/dist/markdown-it.min.js public/vendor/
 	cp node_modules/dompurify/dist/purify.min.js public/vendor/
+	cp node_modules/js-yaml/dist/browser/js-yaml.umd.min.js public/vendor/
 
 # The icons in public/icons/: where it has a files.toml, they are kept on Drive (xv-binary-files
 # skill) and pulled here; elsewhere they are plain files and there is nothing to do.

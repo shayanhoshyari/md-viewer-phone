@@ -547,6 +547,65 @@ th[data-sort="desc"]::after {
   border-radius: 4px;
 }
 
+/* The front matter panel (DESIGN.md → Front matter): labels above their values, beside them on a
+   wide screen. */
+.markdown .front-matter {
+  margin: 12px 0 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.markdown .front-matter dl {
+  margin: 0;
+}
+
+.markdown .front-matter dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.markdown .front-matter dd {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+.markdown .front-matter dd:last-child {
+  margin-bottom: 0;
+}
+
+.markdown .front-matter ul {
+  margin: 0;
+  padding-left: 1.3em;
+  white-space: normal;
+}
+
+.markdown .front-matter pre {
+  margin: 0;
+  padding: 0;
+  background: none;
+  white-space: pre-wrap;
+}
+
+@media (min-width: 640px) {
+  .markdown .front-matter dl {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    gap: 0.45em 1.2em;
+  }
+
+  .markdown .front-matter dt {
+    max-width: 14em;
+  }
+
+  .markdown .front-matter dd {
+    margin: 0;
+  }
+}
+
 /* Notes (DESIGN.md → Notes): yellow boxes, the tapped block, + note and the editor. */
 .markdown .note {
   background: var(--warn-bg);

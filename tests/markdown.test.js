@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // DOMPurify needs a DOM; jsdom gives the tests one.
 import DOMPurify from "dompurify";
+import * as jsyaml from "js-yaml";
 import markdownit from "markdown-it";
 import { beforeAll, describe, expect, it } from "vitest";
 import { configure } from "../public/config.js";
@@ -16,9 +17,10 @@ beforeAll(async () => {
     NOW_FILE: "notes/home/now.md",
     TODO_FILE: "notes/home/todo.md",
   });
-  // The page loads markdown-it and DOMPurify as global scripts; do the same here.
+  // The page loads markdown-it, DOMPurify and js-yaml as global scripts; do the same here.
   globalThis.markdownit = markdownit;
   globalThis.DOMPurify = DOMPurify;
+  globalThis.jsyaml = jsyaml;
   markdown = await import("../public/markdown.js");
 });
 
@@ -234,6 +236,94 @@ describe("render", () => {
     const html = markdown.render("```js\nlet a;\n```\n", FILE, "life");
     expect(html).not.toContain("diagram");
     expect(html).toContain("<pre><code");
+  });
+});
+
+describe("front matter", () => {
+  /**
+   * The rendered file, and its panel.
+   * @param {string[]} lines
+   */
+  const show = (...lines) => {
+    const div = document.createElement("div");
+    div.innerHTML = markdown.renderWithNotes(lines.join("\n"), FILE, "repo").html;
+    return { div, panel: div.querySelector("aside.front-matter") };
+  };
+
+  it("shows text, lists and nested values above the document, without comments", () => {
+    const { div, panel } = show(
+      "---",
+      "# Rules",
+      "name: a b",
+      "date: 2026-01-02",
+      "flag: yes",
+      "empty:",
+      "skills:",
+      "  # why",
+      "  - one",
+      "  - two # inline",
+      "extra:",
+      "  inner:",
+      "    - 010",
+      "---",
+      "",
+      "# Title",
+    );
+    expect(div.firstElementChild).toBe(panel);
+    expect(panel?.getAttribute("aria-label")).toBe("Front matter");
+    const dts = [...(panel?.querySelectorAll("dt") ?? [])].map((e) => e.textContent);
+    expect(dts).toEqual(["name", "date", "flag", "empty", "skills", "extra"]);
+    const dds = [...(panel?.querySelectorAll("dd") ?? [])];
+    expect(dds.slice(0, 4).map((e) => e.textContent)).toEqual(["a b", "2026-01-02", "yes", ""]);
+    expect([...dds[4].querySelectorAll("ul > li")].map((e) => e.textContent)).toEqual([
+      "one",
+      "two",
+    ]);
+    expect(dds[5].querySelector("pre")?.textContent).toMatch(/^inner:\n +- '?010'?\n$/);
+    expect(panel?.textContent).not.toMatch(/Rules|why|inline/);
+    expect([...div.querySelectorAll("h1")].map((e) => e.textContent)).toEqual(["Title"]);
+  });
+
+  it("shows invalid YAML, or YAML that isn't a set of fields, as written", () => {
+    for (const yaml of ["a: [1", "- one\n- two", "just text"]) {
+      const { panel } = show("---", yaml, "---", "text");
+      expect(panel?.querySelector("dl")).toBeNull();
+      expect(panel?.querySelector("pre")?.textContent).toBe(yaml);
+    }
+  });
+
+  it("shows no panel for empty front matter", () => {
+    const { div, panel } = show("---", "", "---", "text");
+    expect(panel).toBeNull();
+    expect(div.querySelector("hr")).toBeNull();
+    expect(div.textContent?.trim()).toBe("text");
+  });
+
+  it("renders a file as it is when the front matter isn't closed or isn't first", () => {
+    for (const lines of [
+      ["---", "a: b"],
+      ["text", "", "---", "a: b", "", "---"],
+    ]) {
+      const { div, panel } = show(...lines);
+      expect(panel).toBeNull();
+      expect(div.querySelector("hr")).not.toBeNull();
+      expect(div.textContent).toContain("a: b");
+    }
+  });
+
+  it("escapes HTML in names, values, lists and literal text", () => {
+    const img = "<img src=x onerror=alert(1)>";
+    for (const yaml of [`${img}: 1`, `a: ${img}`, `a:\n  - ${img}`, `a:\n  b: ${img}`, `${img}`]) {
+      const { div, panel } = show("---", yaml, "---");
+      expect(div.querySelector("img")).toBeNull();
+      expect(panel?.textContent).toContain(img);
+    }
+  });
+
+  it("is left alone in a Now box's preview", () => {
+    const html = markdown.render("---\na: b\n\n---\n", "notes/home/now.md", "life");
+    expect(html).toContain("<hr>");
+    expect(html).not.toContain("<aside");
   });
 });
 

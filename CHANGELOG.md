@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 - 2026-12-23
+
+- YAML front matter shows as a panel above the document, as in md-viewer, instead of being
+  rendered as markdown: each field with its text, a bulleted list, or formatted YAML. YAML that
+  can't be read shows as it is written. The panel takes no notes.
+- A new library, js-yaml, reads it, served from the Worker like the others. In a copy of your
+  own, run `make dev` to install it.
+
 ## 0.14.1 - 2026-12-10
 
 - Notes' buttons sit on the left: ✎ and ×, + note, and Save and Cancel. In a table wider than

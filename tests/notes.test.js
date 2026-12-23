@@ -2,6 +2,7 @@
 // Notes: the format, placement and the only-notes check (public/notes.js), and the blocks and
 // boxes the renderer makes (public/markdown.js). DOMPurify needs a DOM; jsdom gives one.
 import DOMPurify from "dompurify";
+import * as jsyaml from "js-yaml";
 import markdownit from "markdown-it";
 import { beforeAll, describe, expect, it } from "vitest";
 import { configure } from "../public/config.js";
@@ -24,6 +25,7 @@ beforeAll(async () => {
   configure({ REPO: "o/r", GITHUB_CLIENT_ID: "id", TODO_FILE: "notes/todo.md" });
   globalThis.markdownit = markdownit;
   globalThis.DOMPurify = DOMPurify;
+  globalThis.jsyaml = jsyaml;
   markdown = await import("../public/markdown.js");
 });
 
@@ -180,5 +182,25 @@ describe("rendering", () => {
     expect(html).toContain(
       '<div class="note-quote">the words</div><div class="note-text">why</div>',
     );
+  });
+});
+
+describe("front matter", () => {
+  const front = ["---", "skills:", "  - one", "<!-- note: not a note -->", "---"];
+
+  it("takes no notes", () => {
+    const { html, targets } = markdown.renderWithNotes(front.join("\n"), "notes/a.md", "repo");
+    expect(targets).toEqual([]);
+    expect(html).toContain('class="front-matter"');
+    expect(html).not.toContain("data-block");
+  });
+
+  it("leaves a note below it on the file's own line, with either line ending", () => {
+    for (const newline of ["\n", "\r\n"]) {
+      const source = [...front, "", "# T", "", "- a", "- b", ""].join(newline);
+      const expected = [...front, "", "# T", "", "- a", "  <!-- note: hi -->", "- b", ""];
+      expect(targets(source)).toHaveLength(3);
+      expect(noteOn(source, 1, "hi")).toBe(expected.join(newline));
+    }
   });
 });

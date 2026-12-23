@@ -1,6 +1,6 @@
 // Markdown for the Life and Repo tabs: markdown-it (the vendored global `markdownit`) with raw
-// HTML on, and its output sanitized by DOMPurify (the vendored global `DOMPurify`). See
-// DESIGN.md → Life and Repo.
+// HTML on, and its output sanitized by DOMPurify (the vendored global `DOMPurify`). Front matter
+// is read by js-yaml (the vendored global `jsyaml`). See DESIGN.md → Life and Repo.
 
 import { mermaidUrl } from "./diagrams.js";
 import { groupEnd, noteLine, noteTargets, onRow, parseNote } from "./notes.js";
@@ -64,6 +64,54 @@ export function stripComments(source) {
   }
   flush();
   return out.join("\n");
+}
+
+/**
+ * Split off YAML front matter, md-viewer's rule: from a first line `---` to the next `---` line.
+ * Its lines are blanked in `body`, not removed, so line numbers stay those of the file, which
+ * notes need. `yaml` is null without front matter.
+ * @param {string} source
+ * @returns {{ yaml: string | null, body: string }}
+ */
+export function splitFrontMatter(source) {
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const end =
+    lines[0].trim() === "---" ? lines.findIndex((l, i) => i > 0 && l.trim() === "---") : -1;
+  if (end < 0) return { yaml: null, body: source };
+  const body = [...lines.slice(0, end + 1).fill(""), ...lines.slice(end + 1)].join("\n");
+  return { yaml: lines.slice(1, end).join("\n"), body };
+}
+
+/**
+ * The front matter panel, or "" for empty front matter: one row per field, every value as text,
+ * and YAML that isn't a set of fields as it is written.
+ * @param {string} yaml
+ */
+function frontMatterHtml(yaml) {
+  if (!yaml.trim()) return "";
+  const esc = md.utils.escapeHtml;
+  const { load, dump, FAILSAFE_SCHEMA: schema } = globalThis.jsyaml; // reads every value as text
+  /** @param {unknown} value */
+  const valueHtml = (value) => {
+    if (typeof value === "string") return esc(value);
+    if (Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === "string")) {
+      return `<ul>${value.map((v) => `<li>${esc(v)}</li>`).join("")}</ul>`;
+    }
+    return `<pre>${esc(dump(value, { schema }))}</pre>`;
+  };
+  let body = `<pre>${esc(yaml)}</pre>`;
+  try {
+    const fields = load(yaml, { schema });
+    if (fields && typeof fields === "object" && !Array.isArray(fields)) {
+      const rows = Object.entries(fields).map(
+        ([key, value]) => `<dt>${esc(key)}</dt><dd>${valueHtml(value)}</dd>`,
+      );
+      body = `<dl>${rows.join("")}</dl>`;
+    }
+  } catch {
+    // Not valid YAML: shown as written.
+  }
+  return `<aside class="front-matter" aria-label="Front matter">${body}</aside>\n`;
 }
 
 const md = globalThis.markdownit({ html: true, linkify: true });
@@ -297,6 +345,7 @@ const PURIFY = {
     ...["ul", "ol", "li", "a", "em", "strong", "s", "img", "input"],
     ...["table", "thead", "tbody", "tr", "th", "td"],
     ...["details", "summary", "br", "kbd", "sub", "sup"],
+    ...["aside", "dl", "dt", "dd"], // the front matter panel
   ],
   ALLOWED_ATTR: [
     ...["href", "title", "alt", "src", "id", "class", "target", "rel", "start", "open"],
@@ -320,26 +369,39 @@ purify.addHook("afterSanitizeAttributes", (node) => {
 });
 
 /**
- * Render a repo markdown file to sanitized HTML.
+ * Render markdown to sanitized HTML, without notes or a front matter panel: for a Now box, which
+ * is only part of a file and may open with a `---` rule.
  * @param {string} source
  * @param {string} path the file's repo path
  * @param {Tab} tab the tab it is shown in
  */
 export function render(source, path, tab) {
-  return renderWithNotes(source, path, tab, false).html;
+  return renderBody(source, path, tab, false).html;
 }
 
 /**
- * Render a repo markdown file to sanitized HTML, with its blocks numbered for notes, and the
- * targets of those blocks by number.
+ * Render a repo markdown file to sanitized HTML: its front matter as a panel, then the document
+ * with its blocks numbered for notes, and the targets of those blocks by number.
  * @param {string} source
  * @param {string} path
  * @param {Tab} tab
  * @param {boolean} [notes]
  */
 export function renderWithNotes(source, path, tab, notes = true) {
+  const { yaml, body } = splitFrontMatter(source);
+  return renderBody(body, path, tab, notes, yaml === null ? "" : frontMatterHtml(yaml));
+}
+
+/**
+ * @param {string} source
+ * @param {string} path
+ * @param {Tab} tab
+ * @param {boolean} notes
+ * @param {string} [above] HTML put above the document, sanitized with it
+ */
+function renderBody(source, path, tab, notes, above = "") {
   /** @type {Env} */
   const env = { path, tab, seen: new Map(), notes, targets: [] };
-  const html = purify.sanitize(md.render(stripComments(source), env), PURIFY);
+  const html = purify.sanitize(above + md.render(stripComments(source), env), PURIFY);
   return { html, targets: env.targets };
 }
